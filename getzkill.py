@@ -15,18 +15,9 @@ import sys
 from typing import Optional, Tuple
 import requests
 import time
-
-# Global throttle seconds between HTTP requests
-THROTTLE_SECONDS: float = 1.0
-
-def _sleep_throttle():
-    try:
-        if THROTTLE_SECONDS and THROTTLE_SECONDS > 0:
-            time.sleep(THROTTLE_SECONDS)
-    except Exception:
-        pass
+from getcharacter import fetch_character_ids
 from evalcyno import CYNOGROUP_SUBSTRINGS, CYNOTYPE_NAME_SUBSTRINGS, CYNOTYPE_EXPLICIT
-from apipaths import (
+from apipaths import ( 
     ZKILL_KILLS_URL,
     ZKILL_CHAR_MONTH_URL,
     ZKILL_KILLID_URL,
@@ -37,26 +28,15 @@ from apipaths import (
     HEADERS,
 )
 
-# Robustly load evalcyno constants from the same folder to avoid import issues
-# import os
-# import importlib.util
-# _EVALCYNO_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "evalcyno.py"))
-# _spec = importlib.util.spec_from_file_location("evalcyno_local", _EVALCYNO_PATH)
-# _mod = importlib.util.module_from_spec(_spec) if _spec else None
-# if _spec and _spec.loader:
-#     _spec.loader.exec_module(_mod)
-#     CYNOGROUP_SUBSTRINGS = getattr(_mod, "CYNOGROUP_SUBSTRINGS", ())
-#     CYNOTYPE_NAME_SUBSTRINGS = getattr(_mod, "CYNOTYPE_NAME_SUBSTRINGS", ())
-#     CYNOTYPE_EXPLICIT = getattr(_mod, "CYNOTYPE_EXPLICIT", set())
-# else:
-#     CYNOGROUP_SUBSTRINGS = ()
-#     CYNOTYPE_NAME_SUBSTRINGS = ()
-#     CYNOTYPE_EXPLICIT = set()
+# Global throttle seconds between HTTP requests
+THROTTLE_SECONDS: float = 1.0
 
-# ZKILL_KILLS_URL = "https://zkillboard.com/api/kills/characterID/{id}/page/{page}/"
-# ZKILL_CHAR_MONTH_URL = "https://zkillboard.com/api/characterID/{id}/year/{year}/month/{month}/page/{page}/"
-# ZKILL_KILLID_URL = "https://zkillboard.com/api/killID/{id}/"
-# ESI_KILLMAIL_URL = "https://esi.evetech.net/latest/killmails/{id}/{hash}/"
+def _sleep_throttle():
+    try:
+        if THROTTLE_SECONDS and THROTTLE_SECONDS > 0:
+            time.sleep(THROTTLE_SECONDS)
+    except Exception:
+        pass
 
 
 def _iter_monthly_kills(character_id: int, year: int, month: int, timeout: float = 8.0):
@@ -495,9 +475,6 @@ def fetch_attacker_cyno_kills(character_id: int, window_spec: str = "7d", timeou
                     "attacker_ship_type_id": my_ship,
                 })
     return results
-
-
-from getcharacter import fetch_character_ids
 
 
 def _resolve_character_id(arg: str) -> Optional[int]:
