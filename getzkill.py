@@ -26,6 +26,7 @@ from apipaths import (
     ESI_GROUP_URL,
     ZKILL_STATS_URL,
     HEADERS,
+    ESI_ALLIANCE_URL,
 )
 
 # Global throttle seconds between HTTP requests
@@ -497,6 +498,7 @@ def main(argv=None):
     p.add_argument("--attacker-cyno-window", type=str, default=None, help="Scan timeframe specifically for attacker cyno ships for this character")
     p.add_argument("--victim-cyno-window", type=str, default=None, help="Scan timeframe specifically for victim cyno ships when this character was the victim")
     p.add_argument("--throttle-seconds", type=float, default=1.0, help="Seconds to sleep before each HTTP request (0 to disable)")
+    p.add_argument("--stats-only", action="store_true", help="Output only compact stats fields for the character")
     args = p.parse_args(argv)
 
     # Configure global throttle from CLI
@@ -510,6 +512,78 @@ def main(argv=None):
     if not character_id:
         print("Could not resolve character to ID. Ensure exact name or numeric ID.", file=sys.stderr)
         return 2
+
+    # Stats-only mode: fetch and print selected stats and exit.
+    if args.stats_only:
+        try:
+            stats = fetch_zkill_stats(character_id)
+        except Exception:
+            stats = None
+        out = {
+            "character_id": character_id,
+        }
+        # Initialize fields
+        out["kd_text"] = None
+        out["kd_ratio"] = None
+        out["gangRatio_percent"] = None
+        out["recent_month_shipsDestroyed"] = None
+        out["recent_month"] = None
+        out["most_engaged_alliance_id"] = None
+        out["most_engaged_alliance_name"] = None
+        out["most_engaged_alliance_count"] = None
+        try:
+            if isinstance(stats, dict) and not stats.get("error"):
+                ships_destroyed = stats.get("shipsDestroyed")
+                ships_lost = stats.get("shipsLost")
+                if isinstance(ships_destroyed, (int, float)) and isinstance(ships_lost, (int, float)):
+                    out["kd_text"] = f"{int(ships_destroyed)}/{int(ships_lost)}"
+                    out["kd_ratio"] = (float(ships_destroyed) / float(ships_lost)) if ships_lost != 0 else None
+                gr = stats.get("gangRatio")
+                if isinstance(gr, (int, float)):
+                    out["gangRatio_percent"] = round(float(gr), 2)
+                months = stats.get("months") or stats.get("recent") or {}
+                if isinstance(months, dict) and months:
+                    latest_key = sorted(months.keys())[-1]
+                    latest_month = months.get(latest_key) or {}
+                    val = latest_month.get("shipsDestroyed") if isinstance(latest_month, dict) else None
+                    if isinstance(val, (int, float)):
+                        out["recent_month_shipsDestroyed"] = int(val)
+                        out["recent_month"] = latest_key
+                # Most engaged alliance
+                top_lists = stats.get("topAllTime") or stats.get("topLists") or []
+                most_alliance_id = None
+                most_alliance_count = -1
+                for entry in top_lists if isinstance(top_lists, list) else []:
+                    etype = entry.get("type") if isinstance(entry, dict) else None
+                    if etype and etype.lower() == "alliance":
+                        for d in entry.get("data", []):
+                            aid = d.get("id") or d.get("alliance_id") or d.get("allianceID")
+                            cnt = d.get("count") or d.get("kills") or d.get("value")
+                            if isinstance(aid, int) and isinstance(cnt, (int, float)) and cnt > most_alliance_count:
+                                most_alliance_id = aid
+                                most_alliance_count = int(cnt)
+                if most_alliance_id is None and isinstance(stats.get("alliances"), dict):
+                    for k, v in stats.get("alliances").items():
+                        try:
+                            aid = int(k); cnt = int(v)
+                            if cnt > most_alliance_count:
+                                most_alliance_id = aid; most_alliance_count = cnt
+                        except Exception:
+                            continue
+                if most_alliance_id:
+                    out["most_engaged_alliance_id"] = most_alliance_id
+                    out["most_engaged_alliance_count"] = most_alliance_count if most_alliance_count >= 0 else None
+                    try:
+                        _sleep_throttle()
+                        ar = requests.get(ESI_ALLIANCE_URL.format(id=most_alliance_id), headers=HEADERS, timeout=8.0)
+                        if ar.ok:
+                            out["most_engaged_alliance_name"] = (ar.json().get("name") or None)
+                    except requests.RequestException:
+                        pass
+        except Exception:
+            pass
+        print(json.dumps(out, indent=2, default=str))
+        return 0
 
     if args.page1_only:
         summary = fetch_latest_kill_from_page1(character_id)
@@ -545,6 +619,97 @@ def main(argv=None):
     out["latest_victim_ship_type_id"] = v_ship_id
     out["latest_attacker_ship_name"] = _resolve_type_name(a_ship_id)
     out["latest_victim_ship_name"] = _resolve_type_name(v_ship_id)
+
+    # Add selected zKill stats: K:D, gangRatio %, recent month shipsDestroyed
+    # Initialize keys so they are present even if stats fetch fails
+    out.setdefault("kd_text", None)
+    out.setdefault("kd_ratio", None)
+    out.setdefault("gangRatio_percent", None)
+    out.setdefault("recent_month_shipsDestroyed", None)
+    out.setdefault("recent_month", None)
+    out.setdefault("most_engaged_alliance_id", None)
+    out.setdefault("most_engaged_alliance_name", None)
+    out.setdefault("most_engaged_alliance_count", None)
+    try:
+        stats = fetch_zkill_stats(character_id)
+        if isinstance(stats, dict) and not stats.get("error"):
+            ships_destroyed = stats.get("shipsDestroyed")
+            ships_lost = stats.get("shipsLost")
+            if isinstance(ships_destroyed, (int, float)) and isinstance(ships_lost, (int, float)) and ships_lost is not None:
+                # Represent K:D as a string "dest/lost" and numeric ratio when possible
+                out["kd_text"] = f"{int(ships_destroyed)}/{int(ships_lost)}"
+                try:
+                    out["kd_ratio"] = (float(ships_destroyed) / float(ships_lost)) if ships_lost != 0 else None
+                except Exception:
+                    out["kd_ratio"] = None
+            # gangRatio as percentage
+            gr = stats.get("gangRatio")
+            if isinstance(gr, (int, float)):
+                out["gangRatio_percent"] = round(float(gr), 2)
+            # recent month shipsDestroyed: pick latest key from months map
+            months = stats.get("months") or stats.get("recent") or {}
+            if isinstance(months, dict) and months:
+                try:
+                    # keys typically like "2025-12"
+                    latest_key = sorted(months.keys())[-1]
+                    latest_month = months.get(latest_key) or {}
+                    val = latest_month.get("shipsDestroyed") if isinstance(latest_month, dict) else None
+                    if isinstance(val, (int, float)):
+                        out["recent_month_shipsDestroyed"] = int(val)
+                        out["recent_month"] = latest_key
+                except Exception:
+                    pass
+            # Most engaged alliance: use top lists from stats if available
+            # Prefer all-time alliance interactions if present
+            top_lists = stats.get("topAllTime") or stats.get("topLists") or []
+            most_alliance_id = None
+            most_alliance_count = -1
+            try:
+                # top_lists could be a list of dicts; look for entries keyed by 'alliance'
+                # Some schemas have e.g. {"type": "alliance", "data": [{"id": 9900..., "count": 42}, ...]}
+                for entry in top_lists if isinstance(top_lists, list) else []:
+                    etype = entry.get("type") if isinstance(entry, dict) else None
+                    if etype and etype.lower() == "alliance":
+                        data = entry.get("data") or []
+                        for d in data:
+                            aid = d.get("id") or d.get("alliance_id") or d.get("allianceID")
+                            cnt = d.get("count") or d.get("kills") or d.get("value")
+                            if isinstance(aid, int) and isinstance(cnt, (int, float)):
+                                if cnt > most_alliance_count:
+                                    most_alliance_count = int(cnt)
+                                    most_alliance_id = aid
+                # Fallback: some versions provide 'alliances' map directly
+                if most_alliance_id is None:
+                    alliances_map = stats.get("alliances") if isinstance(stats.get("alliances"), dict) else None
+                    if alliances_map:
+                        # pick max by count
+                        for k, v in alliances_map.items():
+                            try:
+                                aid = int(k)
+                                cnt = int(v)
+                                if cnt > most_alliance_count:
+                                    most_alliance_count = cnt
+                                    most_alliance_id = aid
+                            except Exception:
+                                continue
+            except Exception:
+                pass
+            if most_alliance_id:
+                out["most_engaged_alliance_id"] = most_alliance_id
+                out["most_engaged_alliance_count"] = most_alliance_count if most_alliance_count >= 0 else None
+                # Resolve alliance name via ESI
+                try:
+                    _sleep_throttle()
+                    ar = requests.get(ESI_ALLIANCE_URL.format(id=most_alliance_id), headers=HEADERS, timeout=8.0)
+                    if ar.ok:
+                        aname = (ar.json().get("name") or None)
+                        if aname:
+                            out["most_engaged_alliance_name"] = aname
+                except requests.RequestException:
+                    pass
+    except Exception:
+        # ignore stats errors silently to keep main output resilient
+        pass
 
     # Optional: scan for cyno-capable hulls within a configurable timeframe (generic)
     if args.scan_cyno_window:

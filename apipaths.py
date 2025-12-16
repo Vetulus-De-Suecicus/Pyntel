@@ -27,4 +27,5 @@ UNIVERSE_IDS_URL = "https://esi.evetech.net/latest/universe/ids/"
 HEADERS = {
     "User-Agent": "pyntel-apipaths/1.0",
     "Accept": "application/json",
+    "Email": "vetulusmontanis@gmail.com"
 }
