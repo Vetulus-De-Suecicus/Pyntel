@@ -1,0 +1,60 @@
+# Substrings of ESI group names that we treat as cyno-capable hull groups.
+CYNOGROUP_SUBSTRINGS = (
+    "Dreadnought",
+    "Carrier",
+    "Supercarrier",
+    "Titan",
+    "Jump Freighter",
+    "Black Ops",
+    "Force Recon",
+    "Covert Ops",
+    "Blockade Runner",
+    "Stealth Bomber",
+    "Strategic Cruiser",
+    "Rorqual",
+    "Industrial",
+    "Freighter",
+    "Capital",
+)
+
+# Additional type-name substrings and explicit hull names to widen detection
+CYNOTYPE_NAME_SUBSTRINGS = (
+    "Black Ops",
+    "Force Recon",
+    "Covert",
+    "Blockade",
+    "Stealth Bomber",
+    "Strategic Cruiser",
+    "Rorqual",
+    "Anshar",
+    "Nomad",
+    "Ark",
+    "Rhea",
+    "Prospect",
+    "Rabisu",
+    "Etana",
+    "Venture",
+    "Porpoise",
+    "Orca",
+    "Freighter",
+    "Jump Freighter",
+    "Carrier",
+    "Supercarrier",
+    "Dreadnought",
+    "Titan",
+    "Capital",
+)
+
+# Explicit type names which are always considered cyno-capable (helps for edge cases)
+CYNOTYPE_EXPLICIT = {
+    "Rorqual",
+    "Anshar",
+    "Nomad",
+    "Ark",
+    "Rhea",
+    "Prospect",
+    "Rabisu",
+    "Etana",
+    "Venture",
+    "Porpoise",
+}
