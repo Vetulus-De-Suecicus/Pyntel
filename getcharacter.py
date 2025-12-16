@@ -11,9 +11,7 @@ import argparse
 import sys
 from typing import List, Optional, Dict
 import requests
-
-# ESI_SEARCH_URL = "https://esi.evetech.net/latest/search/"
-UNIVERSE_IDS_URL = "https://esi.evetech.net/latest/universe/ids/"
+from apipaths import UNIVERSE_IDS_URL
 
 def fetch_character_ids(name: str, strict: bool = True, language: str = "en-us", timeout: float = 10.0, debug: bool = False) -> Optional[List[int]]:
 	"""Search ESI for characters matching `name`.

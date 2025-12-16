@@ -26,7 +26,7 @@ def _sleep_throttle():
     except Exception:
         pass
 from evalcyno import CYNOGROUP_SUBSTRINGS, CYNOTYPE_NAME_SUBSTRINGS, CYNOTYPE_EXPLICIT
-from apipaths import ZKILL_KILLS_URL, ZKILL_CHAR_MONTH_URL, ZKILL_KILLID_URL, ESI_KILLMAIL_URL
+from apipaths import ZKILL_KILLS_URL, ZKILL_CHAR_MONTH_URL, ZKILL_KILLID_URL, ESI_KILLMAIL_URL, ESI_TYPE_URL, ESI_GROUP_URL
 
 # Robustly load evalcyno constants from the same folder to avoid import issues
 # import os
@@ -227,7 +227,7 @@ def fetch_full_kill_from_esi(kill_id: int, kill_hash: str, timeout: float = 8.0)
 def _resolve_type_name(type_id: Optional[int], timeout: float = 8.0) -> Optional[str]:
     if not type_id:
         return None
-    url = f"https://esi.evetech.net/latest/universe/types/{type_id}/"
+    url = ESI_TYPE_URL.format(id=type_id)
     headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
     try:
         _sleep_throttle()
@@ -305,7 +305,7 @@ def fetch_victim_cyno_kills(character_id: int, window_spec: str = "7d", timeout:
     def is_cyno_capable(type_id: Optional[int]) -> bool:
         if type_id is None:
             return False
-        type_url = f"https://esi.evetech.net/latest/universe/types/{type_id}/"
+        type_url = ESI_TYPE_URL.format(id=type_id)
         try:
             _sleep_throttle()
             tr = requests.get(type_url, headers=headers, timeout=timeout)
@@ -323,7 +323,7 @@ def fetch_victim_cyno_kills(character_id: int, window_spec: str = "7d", timeout:
             if sub.lower() in lname:
                 return True
         if group_id:
-            g_url = f"https://esi.evetech.net/latest/universe/groups/{group_id}/"
+            g_url = ESI_GROUP_URL.format(id=group_id)
             try:
                 _sleep_throttle()
                 gr = requests.get(g_url, headers=headers, timeout=timeout)
@@ -410,7 +410,7 @@ def fetch_attacker_cyno_kills(character_id: int, window_spec: str = "7d", timeou
     def is_cyno_capable(type_id: Optional[int]) -> bool:
         if type_id is None:
             return False
-        type_url = f"https://esi.evetech.net/latest/universe/types/{type_id}/"
+        type_url = ESI_TYPE_URL.format(id=type_id)
         try:
             _sleep_throttle()
             tr = requests.get(type_url, headers=headers, timeout=timeout)
@@ -428,7 +428,7 @@ def fetch_attacker_cyno_kills(character_id: int, window_spec: str = "7d", timeou
             if sub.lower() in lname:
                 return True
         if group_id:
-            g_url = f"https://esi.evetech.net/latest/universe/groups/{group_id}/"
+            g_url = ESI_GROUP_URL.format(id=group_id)
             try:
                 _sleep_throttle()
                 gr = requests.get(g_url, headers=headers, timeout=timeout)
@@ -594,7 +594,7 @@ def main(argv=None):
             if type_id is None:
                 return False
             # Fetch type name and group; apply substring + explicit lists
-            type_url = f"https://esi.evetech.net/latest/universe/types/{type_id}/"
+            type_url = ESI_TYPE_URL.format(id=type_id)
             try:
                 _sleep_throttle()
                 tr = requests.get(type_url, headers=headers, timeout=8.0)
@@ -612,7 +612,7 @@ def main(argv=None):
                 if sub.lower() in lname:
                     return True
             if group_id:
-                g_url = f"https://esi.evetech.net/latest/universe/groups/{group_id}/"
+                g_url = ESI_GROUP_URL.format(id=group_id)
                 try:
                     _sleep_throttle()
                     gr = requests.get(g_url, headers=headers, timeout=8.0)

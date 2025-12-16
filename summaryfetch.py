@@ -12,15 +12,13 @@ import time
 from typing import Optional
 
 import requests
-
-ZKILL_STATS_URL = "https://zkillboard.com/api/stats/characterID/{id}/"
+from apipaths import ZKILL_STATS_URL
 
 
 def fetch_zkill_stats(character_id: int, timeout: float = 8.0) -> Optional[dict]:
     headers = {"User-Agent": "pyntel-summaryfetch/1.0", "Accept": "application/json"}
     url = ZKILL_STATS_URL.format(id=character_id)
     try:
-        time.sleep(1.0)
         r = requests.get(url, headers=headers, timeout=timeout)
     except requests.RequestException as e:
         return {"error": f"network: {e}"}
@@ -61,10 +59,6 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-import requests
-from apipaths import ZKILL_KILLS_URL, ZKILL_CHAR_MONTH_URL, ZKILL_KILLID_URL, ESI_KILLMAIL_URL, ZKILL_STATS_URL, ESI_CORP_URL, ESI_TYPE_URL, ESI_GROUP_URL, ESI_ALLIANCE_URL
-from typing import Optional
-
 def _resolve_corporation_name(corp_id: int, timeout: float = 5.0, debug: bool = False) -> Optional[str]:
     """Resolve a corporation ID to its name via ESI.
 
@@ -72,6 +66,7 @@ def _resolve_corporation_name(corp_id: int, timeout: float = 5.0, debug: bool = 
     """
     if corp_id is None:
         return None
+    from apipaths import ESI_CORP_URL
     url = ESI_CORP_URL.format(id=corp_id)
     params = {"datasource": "tranquility"}
     headers = {"User-Agent": "getzkillboard-script/1.0 (+https://github.com/)", "Accept": "application/json"}
