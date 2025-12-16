@@ -11,6 +11,7 @@ Each constant is a format string and expects specific fields:
 - ESI_GROUP_URL: id
 - ESI_ALLIANCE_URL: id
 - UNIVERSE_IDS_URL: (POST body contains names; params may include datasource)
+- HEADERS: standard headers for requests
 """
 
 ZKILL_KILLS_URL = "https://zkillboard.com/api/kills/characterID/{id}/page/{page}/"
@@ -23,3 +24,7 @@ ESI_TYPE_URL = "https://esi.evetech.net/latest/universe/types/{id}/"
 ESI_GROUP_URL = "https://esi.evetech.net/latest/universe/groups/{id}/"
 ESI_ALLIANCE_URL = "https://esi.evetech.net/latest/alliances/{id}/"
 UNIVERSE_IDS_URL = "https://esi.evetech.net/latest/universe/ids/"
+HEADERS = {
+    "User-Agent": "pyntel-apipaths/1.0",
+    "Accept": "application/json",
+}

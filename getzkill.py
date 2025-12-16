@@ -26,7 +26,16 @@ def _sleep_throttle():
     except Exception:
         pass
 from evalcyno import CYNOGROUP_SUBSTRINGS, CYNOTYPE_NAME_SUBSTRINGS, CYNOTYPE_EXPLICIT
-from apipaths import ZKILL_KILLS_URL, ZKILL_CHAR_MONTH_URL, ZKILL_KILLID_URL, ESI_KILLMAIL_URL, ESI_TYPE_URL, ESI_GROUP_URL
+from apipaths import (
+    ZKILL_KILLS_URL,
+    ZKILL_CHAR_MONTH_URL,
+    ZKILL_KILLID_URL,
+    ESI_KILLMAIL_URL,
+    ESI_TYPE_URL,
+    ESI_GROUP_URL,
+    ZKILL_STATS_URL,
+    HEADERS,
+)
 
 # Robustly load evalcyno constants from the same folder to avoid import issues
 # import os
@@ -52,13 +61,12 @@ from apipaths import ZKILL_KILLS_URL, ZKILL_CHAR_MONTH_URL, ZKILL_KILLID_URL, ES
 
 def _iter_monthly_kills(character_id: int, year: int, month: int, timeout: float = 8.0):
     """Yield kill summaries for the given character within a specific year/month across pages."""
-    headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
     page = 1
     while True:
         url = ZKILL_CHAR_MONTH_URL.format(id=character_id, year=year, month=month, page=page)
         try:
             _sleep_throttle()
-            r = requests.get(url, headers=headers, timeout=timeout)
+            r = requests.get(url, headers=HEADERS, timeout=timeout)
         except requests.RequestException as e:
             print(f"Network error fetching zKill {year}-{month:02d} page {page}: {e}", file=sys.stderr)
             return
@@ -100,7 +108,7 @@ def fetch_latest_kill_summary(character_id: int, timeout: float = 8.0, fallback_
     now = dt.datetime.now(dt.timezone.utc)
     y, m = now.year, now.month
 
-    headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
+    
 
     def pick_latest(candidates):
         # Prefer newest by killmail_time, fallback to max killmail_id
@@ -146,11 +154,10 @@ def fetch_latest_kill_summary(character_id: int, timeout: float = 8.0, fallback_
 
 def fetch_latest_kill_from_page1(character_id: int, timeout: float = 8.0) -> Optional[dict]:
     """Fetch only page 1 from zKillboard generic kills API and return the newest by killmail_id."""
-    headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
     url = ZKILL_KILLS_URL.format(id=character_id, page=1)
     try:
         _sleep_throttle()
-        r = requests.get(url, headers=headers, timeout=timeout)
+        r = requests.get(url, headers=HEADERS, timeout=timeout)
     except requests.RequestException:
         return None
     if not r.ok:
@@ -174,10 +181,9 @@ def fetch_latest_kill_from_page1(character_id: int, timeout: float = 8.0) -> Opt
 def fetch_full_kill_from_zkill(kill_id: int, timeout: float = 8.0) -> Optional[dict]:
     """Fetch zKill's /api/killID/{id}/ and return a normalized killmail dict (or None)."""
     url = ZKILL_KILLID_URL.format(id=kill_id)
-    headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
     try:
         _sleep_throttle()
-        r = requests.get(url, headers=headers, timeout=timeout)
+        r = requests.get(url, headers=HEADERS, timeout=timeout)
     except requests.RequestException as e:
         print(f"Network error fetching zKill killID: {e}", file=sys.stderr)
         return None
@@ -207,10 +213,9 @@ def fetch_full_kill_from_zkill(kill_id: int, timeout: float = 8.0) -> Optional[d
 
 def fetch_full_kill_from_esi(kill_id: int, kill_hash: str, timeout: float = 8.0) -> Optional[dict]:
     url = ESI_KILLMAIL_URL.format(id=kill_id, hash=kill_hash)
-    headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
     try:
         _sleep_throttle()
-        r = requests.get(url, headers=headers, timeout=timeout)
+        r = requests.get(url, headers=HEADERS, timeout=timeout)
     except requests.RequestException as e:
         print(f"Network error fetching ESI killmail: {e}", file=sys.stderr)
         return None
@@ -224,14 +229,28 @@ def fetch_full_kill_from_esi(kill_id: int, kill_hash: str, timeout: float = 8.0)
         return None
 
 
+def fetch_zkill_stats(character_id: int, timeout: float = 8.0) -> Optional[dict]:
+    """Fetch zKillboard stats for a character ID and return JSON or an error dict."""
+    url = ZKILL_STATS_URL.format(id=character_id)
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=timeout)
+    except requests.RequestException as e:
+        return {"error": f"network: {e}"}
+    if not r.ok:
+        return {"error": f"http {r.status_code}"}
+    try:
+        return r.json()
+    except ValueError:
+        return {"error": "invalid json"}
+
+
 def _resolve_type_name(type_id: Optional[int], timeout: float = 8.0) -> Optional[str]:
     if not type_id:
         return None
     url = ESI_TYPE_URL.format(id=type_id)
-    headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
     try:
         _sleep_throttle()
-        r = requests.get(url, headers=headers, timeout=timeout)
+        r = requests.get(url, headers=HEADERS, timeout=timeout)
         if not r.ok:
             return None
         data = r.json()
@@ -300,7 +319,7 @@ def fetch_victim_cyno_kills(character_id: int, window_spec: str = "7d", timeout:
             mm += 12
         months_to_check.append((yy, mm))
 
-    headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
+    
 
     def is_cyno_capable(type_id: Optional[int]) -> bool:
         if type_id is None:
@@ -308,7 +327,7 @@ def fetch_victim_cyno_kills(character_id: int, window_spec: str = "7d", timeout:
         type_url = ESI_TYPE_URL.format(id=type_id)
         try:
             _sleep_throttle()
-            tr = requests.get(type_url, headers=headers, timeout=timeout)
+            tr = requests.get(type_url, headers=HEADERS, timeout=timeout)
             if not tr.ok:
                 return False
             tdata = tr.json()
@@ -326,7 +345,7 @@ def fetch_victim_cyno_kills(character_id: int, window_spec: str = "7d", timeout:
             g_url = ESI_GROUP_URL.format(id=group_id)
             try:
                 _sleep_throttle()
-                gr = requests.get(g_url, headers=headers, timeout=timeout)
+                gr = requests.get(g_url, headers=HEADERS, timeout=timeout)
                 if gr.ok:
                     gdata = gr.json()
                     gname = (gdata.get("name") or "").lower()
@@ -588,7 +607,7 @@ def main(argv=None):
                 mm += 12
             months_to_check.append((yy, mm))
 
-        headers = {"User-Agent": "pyntel-getzkill/1.0", "Accept": "application/json"}
+        
 
         def is_cyno_capable(type_id: Optional[int]) -> bool:
             if type_id is None:
@@ -597,7 +616,7 @@ def main(argv=None):
             type_url = ESI_TYPE_URL.format(id=type_id)
             try:
                 _sleep_throttle()
-                tr = requests.get(type_url, headers=headers, timeout=8.0)
+                tr = requests.get(type_url, headers=HEADERS, timeout=8.0)
                 if not tr.ok:
                     return False
                 tdata = tr.json()
@@ -615,7 +634,7 @@ def main(argv=None):
                 g_url = ESI_GROUP_URL.format(id=group_id)
                 try:
                     _sleep_throttle()
-                    gr = requests.get(g_url, headers=headers, timeout=8.0)
+                    gr = requests.get(g_url, headers=HEADERS, timeout=8.0)
                     if gr.ok:
                         gdata = gr.json()
                         gname = (gdata.get("name") or "").lower()
